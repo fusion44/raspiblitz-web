@@ -4,7 +4,7 @@ import { useContext, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "react-toastify";
 import InstallationStatusCard from "@/components/installation/InstallationStatusCard";
-import { SSEContext } from "@/context/sse-context";
+import { RealtimeContext } from "@/context/realtime-context";
 import type { AppStatus, AppStatusQueryResponse } from "@/models/app-status";
 import { enableGutter } from "@/utils";
 import { checkError } from "@/utils/checkError";
@@ -16,7 +16,7 @@ import AppStatusRefresh from "./AppStatusRefresh";
 export const Apps: FC = () => {
   const { t } = useTranslation(["translation", "apps"]);
   const { lnInfo, appStatus, setAppStatus, installationStatus } =
-    useContext(SSEContext);
+    useContext(RealtimeContext);
   const [_isUpdating, setIsUpdating] = useState(false);
 
   useEffect(() => {

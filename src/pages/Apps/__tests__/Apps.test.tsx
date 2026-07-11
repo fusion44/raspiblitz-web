@@ -1,6 +1,6 @@
 import { type FC, useState } from "react";
 import { render, screen } from "test-utils";
-import { SSEContext, sseContextDefault } from "@/context/sse-context";
+import { RealtimeContext, realtimeContextDefault } from "@/context/realtime-context";
 import type { AppStatusQueryResponse } from "@/models/app-status";
 import { HttpResponse, http, server } from "@/testServer";
 import Apps from "../index";
@@ -20,11 +20,11 @@ const AppsWithStatefulContext: FC = () => {
   const [appStatus, setAppStatus] =
     useState<AppStatusQueryResponse>(emptyAppStatus);
   return (
-    <SSEContext.Provider
-      value={{ ...sseContextDefault, appStatus, setAppStatus }}
+    <RealtimeContext.Provider
+      value={{ ...realtimeContextDefault, appStatus, setAppStatus }}
     >
       <Apps />
-    </SSEContext.Provider>
+    </RealtimeContext.Provider>
   );
 };
 
