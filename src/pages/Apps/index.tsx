@@ -1,11 +1,11 @@
+import { Spinner } from "@heroui/react";
 import type { FC } from "react";
 import { useContext, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "react-toastify";
 import InstallationStatusCard from "@/components/installation/InstallationStatusCard";
 import { RealtimeContext } from "@/context/realtime-context";
-import PageLoadingScreen from "@/layouts/PageLoadingScreen";
-import type { AppStatus } from "@/models/app-status";
+import type { AppStatus, AppStatusQueryResponse } from "@/models/app-status";
 import { enableGutter } from "@/utils";
 import { checkError } from "@/utils/checkError";
 import { instance } from "@/utils/interceptor";
@@ -15,14 +15,45 @@ import AppStatusRefresh from "./AppStatusRefresh";
 
 export const Apps: FC = () => {
   const { t } = useTranslation(["translation", "apps"]);
-  const { lnInfo, appStatus, installationStatus } = useContext(RealtimeContext);
+  const { lnInfo, appStatus, setAppStatus, installationStatus } =
+    useContext(RealtimeContext);
   const [_isUpdating, setIsUpdating] = useState(false);
 
   useEffect(() => {
     enableGutter();
   }, []);
 
-  // Listen to SSE events for app state updating
+  // Fallback: app status normally arrives over realtime WebSocket, but if that event was
+  // missed (e.g. the connection was established after the warmup event was
+  // sent), the page would show a loading spinner forever. Fetch the current
+  // status once via REST instead of waiting indefinitely.
+  useEffect(() => {
+    if (appStatus.data.length > 0) {
+      return;
+    }
+
+    const controller = new AbortController();
+    instance
+      .get<AppStatusQueryResponse>("apps/status", {
+        signal: controller.signal,
+      })
+      .then((resp) => {
+        const status = resp.data;
+        if (!status || !Array.isArray(status.data)) {
+          return;
+        }
+        // never overwrite data that arrived via realtime in the meantime
+        setAppStatus((prev) => (prev.data.length > 0 ? prev : status));
+      })
+      .catch(() => {
+        // ignore: realtime stays the primary data source and the refresh
+        // button remains available
+      });
+
+    return () => controller.abort();
+  }, [appStatus.data.length, setAppStatus]);
+
+  // Listen to events for app state updating
   useEffect(() => {
     const handleAppStateUpdating = () => {
       setIsUpdating(true);
@@ -113,9 +144,17 @@ export const Apps: FC = () => {
     })
     .map(([id, _]) => id);
 
-  // in case no App data received yet => show loading screen
+  // in case no App data received yet => show loading screen, but keep the
+  // refresh control reachable so users can trigger a cache update manually
   if (appStatus.data.length === 0) {
-    return <PageLoadingScreen />;
+    return (
+      <main className="content-container page-container bg-gray-700 p-5 text-white transition-colors lg:pb-8 lg:pr-8 lg:pt-8">
+        <AppStatusRefresh />
+        <section className="content-container flex items-center justify-center">
+          <Spinner size="lg" />
+        </section>
+      </main>
+    );
   }
 
   return (
